@@ -804,8 +804,10 @@ body.dark .bottom-nav{background:var(--card);}
   <div class="modal-card">
     <h3 style="margin:0 0 6px;color:#6a1b9a;font-size:17px;">🔔 Podsjetnik za mjerenje</h3>
     <p id="reminder-landfill-name" style="font-size:13px;color:var(--secondary-text);margin-bottom:14px;"></p>
-    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Datum sljedećeg mjerenja:</label>
-    <input type="date" id="reminder-date-input">
+    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Planirani termin — od datuma:</label>
+    <input type="date" id="reminder-date-from-input" style="margin-bottom:12px;">
+    <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Planirani termin — do datuma:</label>
+    <input type="date" id="reminder-date-to-input" style="margin-bottom:12px;">
     <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Napomena (opcionalno):</label>
     <input type="text" id="reminder-note-input" placeholder="npr. Provjeriti Z03 odušnik">
     <button onclick="saveReminder()" class="m-primary" style="background:#6a1b9a;">Spremi</button>
@@ -1772,17 +1774,24 @@ function editMeasurement(index) {
   state.currentDevice = m.device;
   state.selectedLandfill = m.landfill;
   state.editingIndex = index;
+  // Popuni korak 1 — mjeritelj i uređaj
   document.getElementById('measurer-select').value = m.measurer;
   document.getElementById('device-select').value = m.device;
   renderDeviceDropdown();
+  // Popuni korak 3 — vremenski podaci
   document.getElementById('measurement-date').value = m.date;
   document.getElementById('air-temp').value = m.airTemp;
   document.getElementById('air-pressure').value = m.airPressure;
   document.getElementById('wind-direction').value = m.windDirection;
   document.getElementById('wind-speed').value = m.windSpeed;
-  if (m.startTime) { const [hour, minute] = m.startTime.split(':'); document.getElementById('start-hour').value = hour; document.getElementById('start-minute').value = minute; }
+  if (m.startTime) {
+    const [hour, minute] = m.startTime.split(':');
+    document.getElementById('start-hour').value = hour;
+    document.getElementById('start-minute').value = minute;
+  }
   document.getElementById('measurement-submit-btn').textContent = 'Spremi promjene ▸';
-  showNewStep('weather');
+  // Idi na korak 1 kako bi korisnik mogao promijeniti mjeritelja i uređaj
+  showNewStep('measurer');
 }
 function deleteMeasurement(index) {
   if (!confirm("Jeste li sigurni da želite obrisati ovo mjerenje?")) return;
@@ -2320,6 +2329,14 @@ function initApp() {
     state.currentMeasurer = document.getElementById('measurer-select').value;
     state.currentDevice = document.getElementById('device-select').value;
     if (!state.currentMeasurer || !state.currentDevice) { alert("Odaberite mjeritelja i uređaj za mjerenje!"); return; }
+    // Ažuriraj mjeritelja i uređaj u currentMeasurement ako uređujemo
+    if (state.editingIndex >= 0) {
+      state.currentMeasurement.measurer = state.currentMeasurer;
+      state.currentMeasurement.device = state.currentDevice;
+      // Preskoči na vremenske podatke direktno (odlagalište je već odabrano)
+      showNewStep('weather');
+      return;
+    }
     updateGreeting();
     showNewStep('landfill');
   });
@@ -2329,6 +2346,13 @@ function initApp() {
     const warn = document.getElementById('template-landfill-warning');
     if (!state.selectedLandfill) { warn.textContent = "Niste odabrali odlagalište!"; warn.style.display = "block"; return; }
     warn.style.display = "none";
+    // Ako uređujemo — samo ažuriraj odlagalište, ne resetiraj sve
+    if (state.editingIndex >= 0) {
+      state.currentMeasurement.landfill = state.selectedLandfill;
+      document.getElementById('measurement-submit-btn').textContent = 'Spremi promjene ▸';
+      showNewStep('weather');
+      return;
+    }
     state.editingIndex = -1;
     state.editingVentIndex = -1;
     document.getElementById('measurement-submit-btn').textContent = 'Nastavi na unos odušnika ▸';
@@ -2598,22 +2622,35 @@ function setReminder(index){
   _reminderIndex = index;
   const key = getReminderKey(m); const reminders = getReminders(); const existing = reminders[key];
   document.getElementById('reminder-landfill-name').textContent = (m.landfill?.name||'')+' — '+(m.date||'');
-  document.getElementById('reminder-date-input').value = existing?.date || '';
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1);
+  const tomorrowStr = tomorrow.toISOString().split('T')[0];
+  const fromInput = document.getElementById('reminder-date-from-input');
+  const toInput = document.getElementById('reminder-date-to-input');
+  fromInput.value = existing?.dateFrom || '';
+  toInput.value = existing?.dateTo || '';
+  fromInput.min = tomorrowStr;
+  toInput.min = tomorrowStr;
   document.getElementById('reminder-note-input').value = existing?.note || '';
   document.getElementById('reminder-delete-btn').style.display = existing ? 'block' : 'none';
   document.getElementById('reminder-modal').classList.add('active');
-  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1);
-  document.getElementById('reminder-date-input').min = tomorrow.toISOString().split('T')[0];
 }
 function getReminderKey(m){ return (m.landfill?.name||'')+'_'+(m.date||''); }
 function saveReminder(){
-  const date = document.getElementById('reminder-date-input').value;
-  if (!date) { alert('Odaberi datum!'); return; }
+  const dateFrom = document.getElementById('reminder-date-from-input').value;
+  const dateTo = document.getElementById('reminder-date-to-input').value;
+  if (!dateFrom) { alert('Odaberi datum početka termina!'); return; }
+  if (!dateTo) { alert('Odaberi datum kraja termina!'); return; }
+  if (dateTo < dateFrom) { alert('Datum kraja ne može biti prije datuma početka!'); return; }
   const measurements = loadMeasurements(); const m = measurements[_reminderIndex]; if (!m) return;
   const reminders = getReminders(); const key = getReminderKey(m);
-  reminders[key] = { date, note: document.getElementById('reminder-note-input').value.trim(), landfill: m.landfill?.name||'', createdFrom: m.date||'' };
+  reminders[key] = {
+    dateFrom, dateTo,
+    note: document.getElementById('reminder-note-input').value.trim(),
+    landfill: m.landfill?.name||'',
+    createdFrom: m.date||''
+  };
   saveReminders(reminders); closeReminderModal(); updateHistoryList(); checkRemindersOnLoad();
-  alert('✅ Podsjetnik postavljen za ' + formatDate(date) + '!');
+  alert('✅ Podsjetnik postavljen: ' + formatDate(dateFrom) + ' – ' + formatDate(dateTo) + '!');
 }
 function deleteReminder(){
   const measurements = loadMeasurements(); const m = measurements[_reminderIndex]; if (!m) return;
@@ -2626,12 +2663,20 @@ function getReminderForMeasurement(m){ const reminders = getReminders(); return 
 function checkRemindersOnLoad(){
   const reminders = getReminders();
   const today = new Date(); today.setHours(0,0,0,0);
-  const soon = new Date(); soon.setDate(soon.getDate()+7);
   const due = [];
   Object.values(reminders).forEach(function(r){
-    const rDate = new Date(r.date); rDate.setHours(0,0,0,0);
-    const diff = Math.round((rDate - today) / 86400000);
-    if (diff <= 7) due.push({ ...r, diff: diff, rDate: rDate });
+    // Podrži stari format (date) i novi format (dateFrom/dateTo)
+    const dateFrom = r.dateFrom || r.date;
+    const dateTo = r.dateTo || r.date;
+    if (!dateFrom) return;
+    const rFrom = new Date(dateFrom); rFrom.setHours(0,0,0,0);
+    const rTo = new Date(dateTo); rTo.setHours(0,0,0,0);
+    const daysToStart = Math.round((rFrom - today) / 86400000);
+    const daysToEnd = Math.round((rTo - today) / 86400000);
+    // Prikaži ako je termin u narednih 14 dana ili još traje
+    if (daysToEnd >= 0 && daysToStart <= 14) {
+      due.push({ ...r, dateFrom, dateTo, daysToStart, daysToEnd });
+    }
   });
   if (due.length === 0) { const ex = document.getElementById('reminder-banner'); if (ex) ex.remove(); return; }
   let existing = document.getElementById('reminder-banner');
@@ -2641,10 +2686,15 @@ function checkRemindersOnLoad(){
     if (notifSection) notifSection.parentNode.insertBefore(existing, notifSection);
   }
   const lines = due.map(function(r){
-    const label = r.diff < 0 ? '🔴 Propušteno '+Math.abs(r.diff)+' dana' : r.diff === 0 ? '🟡 Danas!' : r.diff === 1 ? '🟡 Sutra' : '🟢 Za '+r.diff+' dana';
-    return label+' — <strong>'+r.landfill+'</strong> ('+formatDate(r.date)+')'+(r.note?': '+r.note:'');
+    let label;
+    if (r.daysToStart < 0 && r.daysToEnd >= 0) label = '🟡 U tijeku';
+    else if (r.daysToStart === 0) label = '🟡 Počinje danas!';
+    else if (r.daysToStart === 1) label = '🟢 Počinje sutra';
+    else label = '🟢 Za ' + r.daysToStart + ' dana';
+    const period = r.dateFrom === r.dateTo ? formatDate(r.dateFrom) : formatDate(r.dateFrom) + ' – ' + formatDate(r.dateTo);
+    return label + ' — <strong>' + r.landfill + '</strong> (' + period + ')' + (r.note ? ': ' + r.note : '');
   }).join('<br>');
-  existing.innerHTML = '<div style="font-weight:700;font-size:14px;margin-bottom:6px;">🔔 Nadolazeća mjerenja</div>'+lines;
+  existing.innerHTML = '<div style="font-weight:700;font-size:14px;margin-bottom:6px;">🔔 Planirani termini mjerenja</div>' + lines;
 }
 document.addEventListener('DOMContentLoaded', function(){ initAutoSave(); setTimeout(function(){ if(_hasPendingSync()) _showSyncBanner(true); if(navigator.onLine) _trySyncNow(); checkRemindersOnLoad(); }, 1500); });
 </script>
