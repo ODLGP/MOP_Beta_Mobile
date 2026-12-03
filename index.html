@@ -92,7 +92,7 @@ input,select,textarea{font-family:inherit;}
 /* ---------- Password / login ---------- */
 #password-screen{
   position:fixed;inset:0;z-index:1000;
-  display:flex;align-items:center;justify-content:center;
+  display:none;align-items:center;justify-content:center;
   background:linear-gradient(160deg,#1b5e20,#2e7d32);
   padding:24px;overflow-y:auto;
 }
@@ -645,6 +645,9 @@ body.dark .bottom-nav{background:var(--card);}
         <div class="more-item" onclick="toggleDark()">
           <span class="more-icon"><span id="dark-toggle">🌙</span></span><span class="more-label">Tamni / svijetli mod</span><span class="more-arrow">›</span>
         </div>
+        <div class="more-item" onclick="navTo('plan')">
+          <span class="more-icon">📅</span><span class="more-label">Plan mjerenja</span><span class="more-arrow">›</span>
+        </div>
       </div>
       <div style="text-align:center;color:var(--secondary-text);font-size:12px;margin-top:18px;">Dvokut-Ecro — Mjerenje odlagališnih plinova<br>v2 mobile</div>
     </section>
@@ -672,6 +675,68 @@ body.dark .bottom-nav{background:var(--card);}
         <p style="font-size:14px;">Odaberi odlagalište za prikaz navigacije</p>
       </div>
     </section>
+
+    <!-- ===== PLAN MJERENJA ===== -->
+    <section id="view-plan" class="tab-view">
+      <div class="step-head">
+        <button class="step-back" onclick="showAppScreen('view-more')">←</button>
+        <span class="step-title">Plan mjerenja</span>
+      </div>
+
+      <!-- Podmeni: Moji zadaci / Kalendar -->
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <button id="plan-tab-tasks" onclick="switchPlanTab('tasks')" style="flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;font-weight:600;cursor:pointer;background:var(--primary);color:#fff;">📋 Zadaci</button>
+        <button id="plan-tab-calendar" onclick="switchPlanTab('calendar')" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--border);font-size:14px;font-weight:600;cursor:pointer;background:var(--card);color:var(--text);">📅 Kalendar</button>
+      </div>
+
+      <!-- ZADACI panel -->
+      <div id="plan-tasks-panel">
+        <button onclick="openPlanModal()" style="width:100%;padding:13px;background:var(--primary);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:14px;">➕ Dodaj novi plan mjerenja</button>
+        <div id="plan-list"></div>
+      </div>
+
+      <!-- KALENDAR panel -->
+      <div id="plan-calendar-panel" style="display:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <button onclick="calPrevMonth()" style="background:var(--card);border:1px solid var(--border);border-radius:8px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--text);">‹</button>
+          <span id="cal-month-title" style="font-weight:700;font-size:16px;color:var(--text);"></span>
+          <button onclick="calNextMonth()" style="background:var(--card);border:1px solid var(--border);border-radius:8px;width:36px;height:36px;font-size:18px;cursor:pointer;color:var(--text);">›</button>
+        </div>
+        <div id="cal-grid" style="background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);"></div>
+        <div id="cal-day-detail" style="margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- PLAN MODAL -->
+    <div id="plan-modal" class="modal-bg">
+      <div class="modal-card" style="max-width:400px;">
+        <h2 style="color:var(--primary);margin-bottom:14px;">📅 Plan mjerenja</h2>
+        <input type="hidden" id="plan-edit-id">
+        <label class="field-label">Mjeritelj</label>
+        <select id="plan-measurer" class="fld" style="margin-bottom:12px;">
+          <option value="">Odaberi mjeritelja</option>
+        </select>
+        <label class="field-label">Uređaj</label>
+        <select id="plan-device" class="fld" style="margin-bottom:12px;">
+          <option value="">Odaberi uređaj</option>
+          <option value="Geotech GA5000">Geotech GA5000</option>
+          <option value="MRU Optima Biogas">MRU Optima Biogas</option>
+        </select>
+        <label class="field-label">Odlagalište</label>
+        <select id="plan-landfill" class="fld" style="margin-bottom:12px;">
+          <option value="">Odaberi odlagalište</option>
+        </select>
+        <label class="field-label">Datum početka</label>
+        <input type="date" id="plan-date-from" class="fld" style="margin-bottom:12px;">
+        <label class="field-label">Datum kraja</label>
+        <input type="date" id="plan-date-to" class="fld" style="margin-bottom:12px;">
+        <label class="field-label">Napomena (opcionalno)</label>
+        <input type="text" id="plan-note" class="fld" placeholder="npr. Provjeriti Z03" style="margin-bottom:16px;">
+        <button onclick="savePlan()" class="btn-primary" style="margin-bottom:8px;">Spremi plan</button>
+        <button onclick="closePlanModal()" class="btn-secondary">Odustani</button>
+        <button id="plan-delete-btn" onclick="deletePlan()" style="display:none;width:100%;padding:12px;background:#e74c3c;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-top:8px;">🗑️ Obriši plan</button>
+      </div>
+    </div>
 
     <!-- ===== FORECAST SCREEN ===== -->
     <section id="forecast-screen" class="tab-view">
@@ -725,7 +790,6 @@ body.dark .bottom-nav{background:var(--card);}
   <div class="vent-form-header">
     <button type="button" class="vf-back" onclick="cancelVentForm()">←</button>
     <span class="vf-title">Novo mjerenje</span>
-    <button type="button" class="vf-save" onclick="saveVentData()">SPREMI</button>
   </div>
   <form id="vent-form" autocomplete="off">
     <input id="vent-index" type="hidden" value="-1">
@@ -764,7 +828,10 @@ body.dark .bottom-nav{background:var(--card);}
       <textarea id="vent-note" class="vf-textarea" maxlength="200" placeholder="Unesi napomenu..."></textarea>
       <div class="vf-counter"><span id="vent-note-counter">0/200</span></div>
     </div>
-    <div style="height:30px;"></div>
+    <div style="height:16px;"></div>
+    <div style="padding:0 14px 24px;">
+      <button type="button" onclick="saveVentData()" style="width:100%;padding:16px;background:var(--accent);color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(46,125,50,0.3);">✅ Spremi odušnik</button>
+    </div>
   </form>
 </div>
 
@@ -1085,7 +1152,7 @@ const state = {
 };
 
 // === NAVIGATION ===
-const TAB_SCREENS = ['view-home','view-measurements','view-new','view-more','view-navigation','forecast-screen'];
+const TAB_SCREENS = ['view-home','view-measurements','view-new','view-more','view-navigation','view-plan','forecast-screen'];
 function setActiveNav(key){
   document.querySelectorAll('.bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
   const target = document.querySelector('.bottom-nav .nav-item[data-tab="'+key+'"]');
@@ -1097,7 +1164,7 @@ function showAppScreen(id){
   TAB_SCREENS.forEach(s => { const el = document.getElementById(s); if (el) el.style.display = 'none'; });
   const el = document.getElementById(id);
   if (el) el.style.display = 'block';
-  const navMap = {'view-home':'home','view-measurements':'measurements','view-new':'new','view-more':'more','view-navigation':'navigation','forecast-screen':'more'};
+  const navMap = {'view-home':'home','view-measurements':'measurements','view-new':'new','view-more':'more','view-navigation':'navigation','view-plan':'more','forecast-screen':'more'};
   setActiveNav(navMap[id] || 'home');
   window.scrollTo(0,0);
 }
@@ -1146,6 +1213,7 @@ function navTo(tab){
   if (tab === 'measurements') openMeasurementsTab();
   if (tab === 'home') { updateGreeting(); loadNotifications(); }
   if (tab === 'navigation') { initNavTab(); }
+  if (tab === 'plan') { initPlanTab(); renderPlanList(); }
 }
 
 function updateMoreBackBanner() {
@@ -1343,67 +1411,63 @@ function getWindDirection(degrees) {
 // === AUTO FORMAT ===
 function autoFormatDecimal(inputElement, nextInputId, maxDecimals) {
   maxDecimals = maxDecimals || 2;
-  const newInput = inputElement.cloneNode(true);
-  inputElement.parentNode.replaceChild(newInput, inputElement);
-  inputElement = newInput;
+  // Spremi konfiguraciju na element, event listener se dodaje samo jednom
+  inputElement._nextId = nextInputId;
+  inputElement._decimals = maxDecimals;
+  if (inputElement._mopFormatted) return inputElement;
+  inputElement._mopFormatted = true;
   inputElement.addEventListener('input', function(e) {
+    const nextId = this._nextId;
+    const dec = this._decimals || 2;
     let value = this.value;
     const oldValue = value;
     if (value.includes(',')) value = value.replace(',', '.');
     if (value.includes('.')) {
       const dotIndex = value.indexOf('.');
-      let beforeDot = value.substring(0, dotIndex);
-      let afterDot = value.substring(dotIndex + 1);
-      beforeDot = beforeDot.replace(/[^\d]/g, '');
-      afterDot = afterDot.replace(/[^\d.]/g, '').replace(/\./g, '');
-      beforeDot = beforeDot.slice(0, 2);
-      afterDot = afterDot.slice(0, maxDecimals);
+      let beforeDot = value.substring(0, dotIndex).replace(/[^\d]/g, '').slice(0, 2);
+      let afterDot = value.substring(dotIndex + 1).replace(/[^\d.]/g, '').replace(/\./g, '').slice(0, dec);
       const newValue = beforeDot + '.' + afterDot;
       if (newValue !== oldValue) this.value = newValue;
-      if (afterDot.length >= maxDecimals && nextInputId) {
-        setTimeout(() => { const nextInput = document.getElementById(nextInputId); if (nextInput) nextInput.focus(); }, 50);
+      if (afterDot.length >= dec && nextId) {
+        setTimeout(() => { const n = document.getElementById(nextId); if (n) n.focus(); }, 50);
       }
       return;
     }
     value = value.replace(/[^\d]/g, '');
     if (value.length === 0) { if (this.value !== '') this.value = ''; return; }
-    const maxDigits = 2 + maxDecimals;
+    const maxDigits = 2 + dec;
     if (value.length > maxDigits) value = value.slice(0, maxDigits);
     if (value.length === maxDigits) {
-      const formatted = value.slice(0, -maxDecimals) + '.' + value.slice(-maxDecimals);
-      if (parseFloat(formatted) > 99.99) this.value = '99.99';
-      else this.value = formatted;
-      if (nextInputId) setTimeout(() => { const nextInput = document.getElementById(nextInputId); if (nextInput) nextInput.focus(); }, 50);
+      const formatted = value.slice(0, -dec) + '.' + value.slice(-dec);
+      this.value = parseFloat(formatted) > 99.99 ? '99.99' : formatted;
+      if (nextId) setTimeout(() => { const n = document.getElementById(nextId); if (n) n.focus(); }, 50);
     } else { if (this.value !== value) this.value = value; }
   });
   inputElement.addEventListener('blur', function() { if (parseFloat(this.value) > 99.99) this.value = '99.99'; });
   return inputElement;
 }
+
 function autoFormatInteger(inputElement) {
-  const newInput = inputElement.cloneNode(true);
-  inputElement.parentNode.replaceChild(newInput, inputElement);
-  inputElement = newInput;
-  inputElement.addEventListener('input', function(e) {
-    let value = this.value.replace(/[^\d]/g, '');
-    if (this.value !== value) this.value = value;
+  if (inputElement._mopFormatted) return inputElement;
+  inputElement._mopFormatted = true;
+  inputElement.addEventListener('input', function() {
+    const v = this.value.replace(/[^\d]/g, '');
+    if (this.value !== v) this.value = v;
   });
   return inputElement;
 }
+
 function autoFormatTemperature(inputElement) {
-  const newInput = inputElement.cloneNode(true);
-  inputElement.parentNode.replaceChild(newInput, inputElement);
-  inputElement = newInput;
-  inputElement.addEventListener('input', function(e) {
+  if (inputElement._mopFormatted) return inputElement;
+  inputElement._mopFormatted = true;
+  inputElement.addEventListener('input', function() {
     let value = this.value;
     const oldValue = value;
     if (value.includes(',')) value = value.replace(',', '.');
     if (value.includes('.')) {
       const dotIndex = value.indexOf('.');
-      let beforeDot = value.substring(0, dotIndex);
-      let afterDot = value.substring(dotIndex + 1);
-      beforeDot = beforeDot.replace(/[^\d]/g, '');
-      afterDot = afterDot.replace(/[^\d.]/g, '').replace(/\./g, '');
-      afterDot = afterDot.slice(0, 1);
+      let beforeDot = value.substring(0, dotIndex).replace(/[^\d]/g, '');
+      let afterDot = value.substring(dotIndex + 1).replace(/[^\d.]/g, '').replace(/\./g, '').slice(0, 1);
       const newValue = beforeDot + '.' + afterDot;
       if (newValue !== oldValue) this.value = newValue;
       return;
@@ -1413,6 +1477,7 @@ function autoFormatTemperature(inputElement) {
   });
   return inputElement;
 }
+
 function applyAutoFormatting() {
   const ch4Input = document.getElementById('ch4');
   const co2Input = document.getElementById('co2');
@@ -1500,6 +1565,11 @@ function updateInputSteps() {
   const h2 = document.getElementById('h2'); if (h2) h2.step = '1';
   const h2s = document.getElementById('h2s'); if (h2s) h2s.step = '1';
   const vt = document.getElementById('vent-temp'); if (vt) vt.step = '0.1';
+  // Resetiraj flag za ch4/co2/o2 jer se broj decimala može promijeniti s uređajem
+  ['ch4','co2','o2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el._mopFormatted = false;
+  });
   applyAutoFormatting();
 }
 function deleteVent(index) {
@@ -1761,7 +1831,6 @@ function updateHistoryList(filtered = null) {
       +'<button style="background:#e74c3c;" onclick="deleteMeasurement('+originalIndex+')">🗑️ Obriši</button>'
       +'<button style="background:#2c3e50;" onclick="exportToExcel('+originalIndex+')">💾 Excel</button>'
       +'<button style="background:#c62828;" onclick="exportToPDF('+originalIndex+')">📄 PDF</button>'
-      +'<button style="background:#6a1b9a;" onclick="setReminder('+originalIndex+')">🔔 Podsjetnik</button>'
       +'</div>';
     historyList.appendChild(item);
   });
@@ -2247,6 +2316,197 @@ function openMapsNavigation() {
   alert('Navigacija nije dostupna — nisu postavljene koordinate ni Google Maps link za ovo odlagalište.');
 }
 
+// === PLAN MJERENJA ===
+const PLAN_KEY = 'mop_plans';
+
+function getPlans() { return JSON.parse(localStorage.getItem(PLAN_KEY) || '[]'); }
+function savePlans(arr) { localStorage.setItem(PLAN_KEY, JSON.stringify(arr)); }
+
+function initPlanTab() {
+  switchPlanTab('tasks');
+  // Popuni dropdown mjeritelja
+  const sel = document.getElementById('plan-measurer');
+  if (sel && sel.options.length <= 1) {
+    MEASURERS.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; sel.appendChild(o); });
+  }
+  // Popuni dropdown odlagališta
+  const lsel = document.getElementById('plan-landfill');
+  if (lsel && lsel.options.length <= 1) {
+    LANDFILLS.forEach(l => { const o = document.createElement('option'); o.value = l.name; o.textContent = l.name; lsel.appendChild(o); });
+  }
+  renderPlanList();
+}
+
+function switchPlanTab(tab) {
+  document.getElementById('plan-tasks-panel').style.display = tab === 'tasks' ? 'block' : 'none';
+  document.getElementById('plan-calendar-panel').style.display = tab === 'calendar' ? 'block' : 'none';
+  document.getElementById('plan-tab-tasks').style.background = tab === 'tasks' ? 'var(--primary)' : 'var(--card)';
+  document.getElementById('plan-tab-tasks').style.color = tab === 'tasks' ? '#fff' : 'var(--text)';
+  document.getElementById('plan-tab-tasks').style.border = tab === 'tasks' ? 'none' : '1.5px solid var(--border)';
+  document.getElementById('plan-tab-calendar').style.background = tab === 'calendar' ? 'var(--primary)' : 'var(--card)';
+  document.getElementById('plan-tab-calendar').style.color = tab === 'calendar' ? '#fff' : 'var(--text)';
+  document.getElementById('plan-tab-calendar').style.border = tab === 'calendar' ? 'none' : '1.5px solid var(--border)';
+  if (tab === 'calendar') renderCalendar();
+}
+
+function renderPlanList() {
+  const plans = getPlans();
+  const container = document.getElementById('plan-list');
+  if (!container) return;
+  if (plans.length === 0) {
+    container.innerHTML = '<p style="text-align:center;color:var(--secondary-text);padding:20px;">Nema planiranih mjerenja.</p>';
+    return;
+  }
+  const today = new Date(); today.setHours(0,0,0,0);
+  // Sortiraj po datumu početka
+  const sorted = [...plans].sort((a,b) => a.dateFrom.localeCompare(b.dateFrom));
+  container.innerHTML = sorted.map(p => {
+    const from = new Date(p.dateFrom); from.setHours(0,0,0,0);
+    const to = new Date(p.dateTo); to.setHours(0,0,0,0);
+    const daysTo = Math.round((from - today) / 86400000);
+    let statusColor, statusText;
+    if (today > to) { statusColor = '#9e9e9e'; statusText = 'Završeno'; }
+    else if (today >= from) { statusColor = '#ef6c00'; statusText = '🟡 U tijeku'; }
+    else if (daysTo <= 3) { statusColor = '#c62828'; statusText = '🔴 Uskoro ('+daysTo+'d)'; }
+    else { statusColor = '#2e7d32'; statusText = '🟢 Planirano'; }
+    return `<div style="background:var(--card);border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow);border-left:4px solid ${statusColor};">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
+        <div style="font-weight:700;font-size:15px;color:var(--primary);">${p.landfill}</div>
+        <span style="font-size:11px;font-weight:600;color:${statusColor};">${statusText}</span>
+      </div>
+      <div style="font-size:13px;color:var(--text);margin-bottom:3px;">👤 ${p.measurer}</div>
+      <div style="font-size:13px;color:var(--text);margin-bottom:3px;">📟 ${p.device}</div>
+      <div style="font-size:13px;color:var(--text);margin-bottom:3px;">📅 ${formatDate(p.dateFrom)} – ${formatDate(p.dateTo)}</div>
+      ${p.note ? `<div style="font-size:12px;color:var(--secondary-text);margin-top:4px;">💬 ${p.note}</div>` : ''}
+      <button onclick="editPlan('${p.id}')" style="margin-top:10px;width:100%;padding:9px;background:var(--card);color:var(--primary);border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">✏️ Uredi</button>
+    </div>`;
+  }).join('');
+}
+
+function openPlanModal(id) {
+  document.getElementById('plan-edit-id').value = id || '';
+  document.getElementById('plan-delete-btn').style.display = id ? 'block' : 'none';
+  if (id) {
+    const p = getPlans().find(x => x.id === id);
+    if (p) {
+      document.getElementById('plan-measurer').value = p.measurer;
+      document.getElementById('plan-device').value = p.device;
+      document.getElementById('plan-landfill').value = p.landfill;
+      document.getElementById('plan-date-from').value = p.dateFrom;
+      document.getElementById('plan-date-to').value = p.dateTo;
+      document.getElementById('plan-note').value = p.note || '';
+    }
+  } else {
+    document.getElementById('plan-measurer').value = state.currentMeasurer || '';
+    document.getElementById('plan-device').value = state.currentDevice || '';
+    document.getElementById('plan-landfill').value = '';
+    document.getElementById('plan-date-from').value = '';
+    document.getElementById('plan-date-to').value = '';
+    document.getElementById('plan-note').value = '';
+  }
+  document.getElementById('plan-modal').classList.add('active');
+}
+
+function editPlan(id) { openPlanModal(id); }
+
+function closePlanModal() { document.getElementById('plan-modal').classList.remove('active'); }
+
+function savePlan() {
+  const measurer = document.getElementById('plan-measurer').value;
+  const device = document.getElementById('plan-device').value;
+  const landfill = document.getElementById('plan-landfill').value;
+  const dateFrom = document.getElementById('plan-date-from').value;
+  const dateTo = document.getElementById('plan-date-to').value;
+  const note = document.getElementById('plan-note').value.trim();
+  if (!measurer) { alert('Odaberi mjeritelja!'); return; }
+  if (!device) { alert('Odaberi uređaj!'); return; }
+  if (!landfill) { alert('Odaberi odlagalište!'); return; }
+  if (!dateFrom) { alert('Unesi datum početka!'); return; }
+  if (!dateTo) { alert('Unesi datum kraja!'); return; }
+  if (dateTo < dateFrom) { alert('Datum kraja ne može biti prije datuma početka!'); return; }
+  const plans = getPlans();
+  const editId = document.getElementById('plan-edit-id').value;
+  if (editId) {
+    const idx = plans.findIndex(p => p.id === editId);
+    if (idx >= 0) plans[idx] = { ...plans[idx], measurer, device, landfill, dateFrom, dateTo, note };
+  } else {
+    plans.push({ id: Date.now().toString(), measurer, device, landfill, dateFrom, dateTo, note, created: new Date().toISOString() });
+  }
+  savePlans(plans);
+  closePlanModal();
+  renderPlanList();
+  checkRemindersOnLoad();
+}
+
+function deletePlan() {
+  const editId = document.getElementById('plan-edit-id').value;
+  if (!editId || !confirm('Obriši ovaj plan?')) return;
+  savePlans(getPlans().filter(p => p.id !== editId));
+  closePlanModal();
+  renderPlanList();
+}
+
+// === KALENDAR ===
+let _calYear = new Date().getFullYear();
+let _calMonth = new Date().getMonth();
+
+function calPrevMonth() { _calMonth--; if (_calMonth < 0) { _calMonth = 11; _calYear--; } renderCalendar(); }
+function calNextMonth() { _calMonth++; if (_calMonth > 11) { _calMonth = 0; _calYear++; } renderCalendar(); }
+
+function renderCalendar() {
+  const months = ['Siječanj','Veljača','Ožujak','Travanj','Svibanj','Lipanj','Srpanj','Kolovoz','Rujan','Listopad','Studeni','Prosinac'];
+  document.getElementById('cal-month-title').textContent = months[_calMonth] + ' ' + _calYear;
+
+  const plans = getPlans();
+  const today = new Date(); today.setHours(0,0,0,0);
+  const firstDay = new Date(_calYear, _calMonth, 1).getDay();
+  const daysInMonth = new Date(_calYear, _calMonth + 1, 0).getDate();
+  const startOffset = (firstDay + 6) % 7; // Ponedjeljak = 0
+
+  let html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;">';
+  ['Po','Ut','Sr','Če','Pe','Su','Ne'].forEach(d => {
+    html += `<div style="padding:8px 2px;font-size:11px;font-weight:700;color:var(--secondary-text);background:var(--bg);">${d}</div>`;
+  });
+  for (let i = 0; i < startOffset; i++) html += '<div style="padding:8px 2px;"></div>';
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = _calYear + '-' + String(_calMonth+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+    const dayDate = new Date(_calYear, _calMonth, day);
+    const isToday = dayDate.getTime() === today.getTime();
+    const dayPlans = plans.filter(p => dateStr >= p.dateFrom && dateStr <= p.dateTo);
+    const hasPlan = dayPlans.length > 0;
+    const isWeekend = dayDate.getDay() === 0 || dayDate.getDay() === 6;
+
+    // Boje za markere (razlikuj mjeritelje)
+    const colors = ['#1b5e20','#1565c0','#6a1b9a','#e65100','#c62828','#00695c'];
+    const dots = dayPlans.slice(0,3).map((p,i) => {
+      const ci = MEASURERS.indexOf(p.measurer);
+      return `<div style="width:6px;height:6px;border-radius:50%;background:${colors[ci>=0?ci%colors.length:i%colors.length]};display:inline-block;margin:0 1px;"></div>`;
+    }).join('');
+
+    html += `<div onclick="showCalDay('${dateStr}')" style="padding:6px 2px;cursor:pointer;border-radius:6px;${isToday?'background:var(--accent);color:#fff;font-weight:700;':''}${isWeekend&&!isToday?'color:#c62828;':''}${hasPlan&&!isToday?'background:var(--accent-light);':''}">
+      <div style="font-size:13px;">${day}</div>
+      <div style="min-height:8px;">${dots}</div>
+    </div>`;
+  }
+  html += '</div>';
+  document.getElementById('cal-grid').innerHTML = html;
+  document.getElementById('cal-day-detail').innerHTML = '';
+}
+
+function showCalDay(dateStr) {
+  const plans = getPlans().filter(p => dateStr >= p.dateFrom && dateStr <= p.dateTo);
+  const detail = document.getElementById('cal-day-detail');
+  if (plans.length === 0) { detail.innerHTML = `<p style="text-align:center;color:var(--secondary-text);font-size:13px;">Nema planiranih mjerenja za ${formatDate(dateStr)}.</p>`; return; }
+  detail.innerHTML = `<div style="font-weight:700;font-size:14px;color:var(--text);margin-bottom:10px;">📅 ${formatDate(dateStr)}</div>` +
+    plans.map(p => `<div style="background:var(--card);border-radius:10px;padding:12px;margin-bottom:8px;box-shadow:var(--shadow);border-left:3px solid var(--primary);">
+      <div style="font-weight:700;color:var(--primary);margin-bottom:4px;">${p.landfill}</div>
+      <div style="font-size:13px;color:var(--text);">👤 ${p.measurer} · 📟 ${p.device}</div>
+      <div style="font-size:12px;color:var(--secondary-text);margin-top:3px;">📅 ${formatDate(p.dateFrom)} – ${formatDate(p.dateTo)}</div>
+      ${p.note ? `<div style="font-size:12px;color:var(--secondary-text);margin-top:3px;">💬 ${p.note}</div>` : ''}
+    </div>`).join('');
+}
+
 function initAutoSave() {
   ['ch4','co2','o2','h2','h2s','vent-temp','vent-note'].forEach(fieldId => {
     const el = document.getElementById(fieldId);
@@ -2265,6 +2525,21 @@ function toggleManuals() {
 
 // === INIT APP ===
 function initApp() {
+  // Provjeri auth
+  if (localStorage.getItem('mop_auth') === '1') {
+    // Već prijavljen — preskoči login
+    document.getElementById('password-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    showAppScreen('view-home');
+    startLoginClock();
+    updateGreeting();
+    loadNotifications();
+    checkRemindersOnLoad();
+  } else {
+    // Nije prijavljen — prikaži login
+    document.getElementById('password-screen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
   if ('serviceWorker' in navigator) {
     // Deregistriraj stare SW i obrisi cacheove pri svakom učitavanju
     navigator.serviceWorker.getRegistrations().then(function(regs) {
@@ -2313,7 +2588,7 @@ function initApp() {
     const p = document.getElementById('password-input').value;
     const c = atob('MzczNw==');
     if (p !== c) { alert("Neispravan pristupni kod!"); return; }
-    sessionStorage.setItem('mop_auth', '1');
+    localStorage.setItem('mop_auth', '1');
     document.getElementById('password-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
     showAppScreen('view-home');
@@ -2457,16 +2732,6 @@ document.addEventListener('DOMContentLoaded', async function() {
   customLandfillsFromFB.forEach(l => LANDFILLS.push(l));
   refreshVentsAndCoords();
   initApp();
-  // Ako je već autentificiran u ovoj sesiji, preskoči login
-  if (sessionStorage.getItem('mop_auth') === '1') {
-    document.getElementById('password-screen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    showAppScreen('view-home');
-    loadNotifications();
-    startLoginClock();
-    updateGreeting();
-    checkRemindersOnLoad();
-  }
 });
 
 // === FORECAST (postojeća logika) ===
