@@ -941,14 +941,14 @@ function extractCoordinatesFromMapsLink(mapsLink) {
 window._fbCache = {
   landfills: null, additionalVents: null, hiddenVents: null, coordinates: null,
   customNames: null, customImages: null, customMapsLinks: null, customGPS: null,
-  measurements: null, activityLog: null, landfillImages: null, loaded: false
+  measurements: null, activityLog: null, landfillImages: null, plans: null, loaded: false
 };
 async function loadAllFromFirebase() {
   if (!window.firebaseDB) return false;
   try {
     const { doc, getDoc } = window.firebaseFunctions;
     const db = window.firebaseDB;
-    const keys = ['landfills','additionalVents','hiddenVents','coordinates','customNames','customImages','customMapsLinks','customGPS','measurements','landfillImages'];
+    const keys = ['landfills','additionalVents','hiddenVents','coordinates','customNames','customImages','customMapsLinks','customGPS','measurements','landfillImages','plans'];
     const results = await Promise.all(keys.map(k => getDoc(doc(db, 'mop_data', k))));
     keys.forEach((k, i) => {
       if (results[i].exists()) {
@@ -974,10 +974,11 @@ function _getFromCache(key) {
   const cache = window._fbCache[key];
   if (cache !== null) {
     if (key === 'landfills') return cache.list || cache || [];
+    if (key === 'plans') return cache.list || cache || [];
     return cache;
   }
   const raw = localStorage.getItem(key);
-  if (!raw) return key === 'landfills' ? [] : {};
+  if (!raw) return (key === 'landfills' || key === 'plans') ? [] : {};
   return JSON.parse(raw);
 }
 function loadCustomLandfills() {
@@ -2319,8 +2320,43 @@ function openMapsNavigation() {
 // === PLAN MJERENJA ===
 const PLAN_KEY = 'mop_plans';
 
-function getPlans() { return JSON.parse(localStorage.getItem(PLAN_KEY) || '[]'); }
-function savePlans(arr) { localStorage.setItem(PLAN_KEY, JSON.stringify(arr)); }
+function getPlans() {
+  return _getFromCache('plans');
+}
+
+function savePlans(arr) {
+  localStorage.setItem(PLAN_KEY, JSON.stringify(arr));
+  if (window._fbCache) window._fbCache.plans = { list: arr };
+  _savePlansToFirebase(arr);
+}
+
+async function _savePlansToFirebase(arr) {
+  if (!window.firebaseDB || !navigator.onLine) return;
+  try {
+    const { doc, setDoc } = window.firebaseFunctions;
+    await setDoc(doc(window.firebaseDB, 'mop_data', 'plans'), { list: arr });
+    console.log('Plans synced to Firebase');
+  } catch(e) {
+    console.warn('Plans Firebase save failed:', e);
+  }
+}
+
+async function loadPlansFromFirebase() {
+  if (!window.firebaseDB) return null;
+  try {
+    const { doc, getDoc } = window.firebaseFunctions;
+    const snap = await getDoc(doc(window.firebaseDB, 'mop_data', 'plans'));
+    if (snap.exists()) {
+      const list = snap.data().list || [];
+      localStorage.setItem(PLAN_KEY, JSON.stringify(list));
+      if (window._fbCache) window._fbCache.plans = { list };
+      return list;
+    }
+  } catch(e) {
+    console.warn('Plans Firebase load failed:', e);
+  }
+  return null;
+}
 
 function initPlanTab() {
   switchPlanTab('tasks');
@@ -2334,7 +2370,11 @@ function initPlanTab() {
   if (lsel && lsel.options.length <= 1) {
     LANDFILLS.forEach(l => { const o = document.createElement('option'); o.value = l.name; o.textContent = l.name; lsel.appendChild(o); });
   }
+  // Učitaj planove s Firebasea pa prikaži
   renderPlanList();
+  loadPlansFromFirebase().then(list => {
+    if (list) renderPlanList();
+  });
 }
 
 function switchPlanTab(tab) {
@@ -2525,21 +2565,9 @@ function toggleManuals() {
 
 // === INIT APP ===
 function initApp() {
-  // Provjeri auth
-  if (localStorage.getItem('mop_auth') === '1') {
-    // Već prijavljen — preskoči login
-    document.getElementById('password-screen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    showAppScreen('view-home');
-    startLoginClock();
-    updateGreeting();
-    loadNotifications();
-    checkRemindersOnLoad();
-  } else {
-    // Nije prijavljen — prikaži login
-    document.getElementById('password-screen').style.display = 'flex';
-    document.getElementById('app').style.display = 'none';
-  }
+  // Uvijek prikaži login pri pokretanju
+  document.getElementById('password-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
   if ('serviceWorker' in navigator) {
     // Deregistriraj stare SW i obrisi cacheove pri svakom učitavanju
     navigator.serviceWorker.getRegistrations().then(function(regs) {
@@ -2588,7 +2616,6 @@ function initApp() {
     const p = document.getElementById('password-input').value;
     const c = atob('MzczNw==');
     if (p !== c) { alert("Neispravan pristupni kod!"); return; }
-    localStorage.setItem('mop_auth', '1');
     document.getElementById('password-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
     showAppScreen('view-home');
