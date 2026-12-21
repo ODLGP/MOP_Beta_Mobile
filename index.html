@@ -124,11 +124,7 @@ input,select,textarea{font-family:inherit;}
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
 
 /* Sync banner */
-#sync-pending-banner{
-  display:none;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 14px;margin:12px;border-radius:10px;font-size:13px;color:#fff;font-weight:600;
-}
-#sync-pending-banner span{flex:1;}
+#sync-pending-banner{display:none;}
 
 /* Top app bar */
 .app-topbar{
@@ -1752,18 +1748,10 @@ async function _saveMeasurementsToFirebase(arr) {
     _clearPendingSync();
   } catch(e) { _markPendingSync(); }
 }
-function _markPendingSync() { localStorage.setItem('mop_pending_sync', '1'); _showSyncBanner(true); }
-function _clearPendingSync() { localStorage.removeItem('mop_pending_sync'); _showSyncBanner(false); }
-function _hasPendingSync() { return localStorage.getItem('mop_pending_sync') === '1'; }
-function _showSyncBanner(show) {
-  var banner = document.getElementById('sync-pending-banner');
-  if (!banner) return;
-  if (show) {
-    banner.style.display = 'flex';
-    banner.style.background = '#e65100';
-    banner.innerHTML = '<span>⚠️ Mjerenje je spremljeno lokalno — čeka se sinkronizacija s bazom.</span><button onclick="_trySyncNow()" style="background:rgba(255,255,255,0.25);border:1px solid rgba(255,255,255,0.5);color:white;padding:5px 14px;font-size:12px;border-radius:6px;cursor:pointer;width:auto;margin:0;font-weight:600;">🔄 Sinkroniziraj</button>';
-  } else { banner.style.display = 'none'; }
-}
+function _markPendingSync() {}
+function _clearPendingSync() {}
+function _hasPendingSync() { return false; }
+function _showSyncBanner(show) {}
 async function _trySyncNow() {
   if (!_hasPendingSync()) return;
   if (!navigator.onLine || !window.firebaseDB) {
