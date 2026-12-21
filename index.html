@@ -474,6 +474,33 @@ body.dark .bottom-nav{background:var(--card);}
   </div>
 </div>
 
+<!-- ============ REZULTATI MJERENJA MODAL ============ -->
+<div id="results-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9000;flex-direction:column;">
+  <div style="background:#1565c0;color:white;padding:14px 16px;display:flex;align-items:center;gap:12px;flex-shrink:0;">
+    <div style="flex:1;">
+      <div id="results-title" style="font-weight:700;font-size:16px;"></div>
+      <div id="results-subtitle" style="font-size:12px;opacity:0.85;margin-top:2px;"></div>
+    </div>
+    <button onclick="closeResultsModal()" style="background:rgba(255,255,255,0.2);border:none;color:white;width:36px;height:36px;border-radius:50%;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;margin:0;">✕</button>
+  </div>
+  <!-- Tabs za parametre -->
+  <div id="results-param-tabs" style="display:flex;overflow-x:auto;background:#0d47a1;padding:0 8px;flex-shrink:0;"></div>
+  <!-- Karta -->
+  <div style="flex:1;position:relative;overflow:hidden;">
+    <div id="results-map-container" style="position:relative;width:100%;height:100%;">
+      <img id="results-map-img" src="" alt="Karta" style="width:100%;height:100%;object-fit:contain;display:block;">
+      <div id="results-markers"></div>
+    </div>
+  </div>
+  <!-- Legenda -->
+  <div style="background:#111;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-shrink:0;overflow-x:auto;">
+    <span style="color:white;font-size:11px;white-space:nowrap;">0%</span>
+    <div id="results-gradient-bar" style="flex:1;min-width:120px;height:16px;border-radius:4px;background:linear-gradient(to right,#ffffff,#90ee90,#32cd32,#ffd700,#ff8c00,#ff0000,#8b0000,#000000);"></div>
+    <span id="results-gradient-max" style="color:white;font-size:11px;white-space:nowrap;">80%</span>
+    <span id="results-gradient-label" style="color:white;font-size:11px;white-space:nowrap;margin-left:4px;">CH₄ koncentracija</span>
+  </div>
+</div>
+
 <!-- ============ APP ============ -->
 <div id="app">
   <div id="sync-pending-banner"></div>
@@ -1832,6 +1859,7 @@ function updateHistoryList(filtered = null) {
       +'<button style="background:#e74c3c;" onclick="deleteMeasurement('+originalIndex+')">🗑️ Obriši</button>'
       +'<button style="background:#2c3e50;" onclick="exportToExcel('+originalIndex+')">💾 Excel</button>'
       +'<button style="background:#c62828;" onclick="exportToPDF('+originalIndex+')">📄 PDF</button>'
+      +'<button style="background:#1565c0;" onclick="openResultsModal('+originalIndex+')">🗺️ Rezultati</button>'
       +'</div>';
     historyList.appendChild(item);
   });
@@ -2545,6 +2573,184 @@ function showCalDay(dateStr) {
       <div style="font-size:12px;color:var(--secondary-text);margin-top:3px;">📅 ${formatDate(p.dateFrom)} – ${formatDate(p.dateTo)}</div>
       ${p.note ? `<div style="font-size:12px;color:var(--secondary-text);margin-top:3px;">💬 ${p.note}</div>` : ''}
     </div>`).join('');
+}
+
+// === REZULTATI MJERENJA — KARTA S MARKERIMA ===
+const RESULTS_PARAMS = [
+  { key:'ch4',  label:'CH₄',  unit:'%',   max:80,  gradient:'#fff,#90ee90,#32cd32,#ffd700,#ff8c00,#ff0000,#8b0000,#000' },
+  { key:'co2',  label:'CO₂',  unit:'%',   max:60,  gradient:'#fff,#b3e5fc,#4fc3f7,#0288d1,#01579b,#1a237e' },
+  { key:'o2',   label:'O₂',   unit:'%',   max:21,  gradient:'#fff,#e8f5e9,#a5d6a7,#4caf50,#1b5e20' },
+  { key:'h2s',  label:'H₂S',  unit:'ppm', max:100, gradient:'#fff,#f3e5f5,#ce93d8,#8e24aa,#4a148c' },
+  { key:'h2',   label:'H₂',   unit:'ppm', max:500, gradient:'#fff,#fff9c4,#ffee58,#f9a825,#e65100' },
+  { key:'temp', label:'Temp', unit:'°C',  max:60,  gradient:'#fff,#b3e5fc,#4fc3f7,#ff8c00,#ff0000' }
+];
+
+let _resultsMeasurement = null;
+let _resultsParamKey = 'ch4';
+
+function openResultsModal(index) {
+  const measurements = loadMeasurements();
+  const m = measurements[index];
+  if (!m) return;
+  _resultsMeasurement = m;
+  _resultsParamKey = 'ch4';
+
+  document.getElementById('results-title').textContent = m.landfill?.name || '';
+  document.getElementById('results-subtitle').textContent = (m.date || '') + ' · ' + (m.measurer || '');
+
+  // Postavi sliku karte
+  const img = document.getElementById('results-map-img');
+  img.src = m.landfill?.image || '';
+
+  // Renderaj tabove parametara
+  renderResultsParamTabs();
+
+  // Prikaži modal
+  const modal = document.getElementById('results-modal');
+  modal.style.display = 'flex';
+
+  // Čekaj učitavanje slike pa renderaj markere
+  if (img.complete) {
+    renderResultsMarkers();
+  } else {
+    img.onload = renderResultsMarkers;
+  }
+}
+
+function closeResultsModal() {
+  document.getElementById('results-modal').style.display = 'none';
+  _resultsMeasurement = null;
+}
+
+function renderResultsParamTabs() {
+  const tabs = document.getElementById('results-param-tabs');
+  tabs.innerHTML = RESULTS_PARAMS.map(p =>
+    `<button onclick="switchResultsParam('${p.key}')" id="rtab-${p.key}" style="
+      padding:8px 14px;border:none;cursor:pointer;font-size:13px;font-weight:600;
+      white-space:nowrap;background:${p.key===_resultsParamKey?'white':'transparent'};
+      color:${p.key===_resultsParamKey?'#1565c0':'rgba(255,255,255,0.75)'};
+      border-bottom:${p.key===_resultsParamKey?'3px solid #1565c0':'3px solid transparent'};
+      margin:0;width:auto;
+    ">${p.label}</button>`
+  ).join('');
+}
+
+function switchResultsParam(key) {
+  _resultsParamKey = key;
+  renderResultsParamTabs();
+  renderResultsMarkers();
+  // Ažuriraj legendu
+  const param = RESULTS_PARAMS.find(p => p.key === key);
+  if (param) {
+    document.getElementById('results-gradient-bar').style.background =
+      'linear-gradient(to right,' + param.gradient + ')';
+    document.getElementById('results-gradient-max').textContent = param.max + param.unit;
+    document.getElementById('results-gradient-label').textContent = param.label + ' koncentracija';
+  }
+}
+
+function ch4ToColor(value, max) {
+  if (value === null || value === undefined || value === '') return null;
+  const pct = Math.min(parseFloat(value) / max, 1);
+  // Bijela → zelena → žuta → narančasta → crvena → tamno crvena → crna
+  const stops = [
+    [0,    [255,255,255]],
+    [0.05, [144,238,144]],
+    [0.15, [50,205,50]],
+    [0.25, [255,215,0]],
+    [0.40, [255,140,0]],
+    [0.60, [255,0,0]],
+    [0.80, [139,0,0]],
+    [1.0,  [0,0,0]]
+  ];
+  let lo = stops[0], hi = stops[stops.length-1];
+  for (let i=0; i<stops.length-1; i++) {
+    if (pct >= stops[i][0] && pct <= stops[i+1][0]) { lo=stops[i]; hi=stops[i+1]; break; }
+  }
+  const t = lo[0]===hi[0] ? 0 : (pct-lo[0])/(hi[0]-lo[0]);
+  const r = Math.round(lo[1][0] + t*(hi[1][0]-lo[1][0]));
+  const g = Math.round(lo[1][1] + t*(hi[1][1]-lo[1][1]));
+  const b = Math.round(lo[1][2] + t*(hi[1][2]-lo[1][2]));
+  return `rgb(${r},${g},${b})`;
+}
+
+function getTextColor(bgColor) {
+  if (!bgColor) return '#333';
+  const m = bgColor.match(/rgb\((\d+),(\d+),(\d+)\)/);
+  if (!m) return '#333';
+  const lum = 0.299*m[1] + 0.587*m[2] + 0.114*m[3];
+  return lum > 140 ? '#333' : '#fff';
+}
+
+function renderResultsMarkers() {
+  const container = document.getElementById('results-map-container');
+  const img = document.getElementById('results-map-img');
+  const markersDiv = document.getElementById('results-markers');
+  if (!_resultsMeasurement || !img.complete || img.naturalWidth === 0) return;
+
+  markersDiv.innerHTML = '';
+
+  const landfillId = _resultsMeasurement.landfill?.id;
+  if (!landfillId || !window.VENT_COORDINATES || !VENT_COORDINATES[landfillId]) return;
+
+  const coords = VENT_COORDINATES[landfillId];
+  const param = RESULTS_PARAMS.find(p => p.key === _resultsParamKey);
+  if (!param) return;
+
+  // Izračunaj stvarnu veličinu i offset slike unutar containera (object-fit:contain)
+  const cW = container.clientWidth;
+  const cH = container.clientHeight;
+  const iW = img.naturalWidth;
+  const iH = img.naturalHeight;
+  const scale = Math.min(cW / iW, cH / iH);
+  const renderedW = iW * scale;
+  const renderedH = iH * scale;
+  const offsetX = (cW - renderedW) / 2;
+  const offsetY = (cH - renderedH) / 2;
+
+  // Postavi markersDiv da pokriva točno renderanu sliku
+  markersDiv.style.cssText = `
+    position:absolute;
+    left:${offsetX}px; top:${offsetY}px;
+    width:${renderedW}px; height:${renderedH}px;
+    pointer-events:none;
+  `;
+
+  _resultsMeasurement.vents.forEach(vent => {
+    const c = coords[vent.name];
+    if (!c) return;
+
+    const val = vent.status === 'not_measurable' ? null :
+      (_resultsParamKey === 'temp' ? vent.temp : vent[_resultsParamKey]);
+    const color = vent.status === 'not_measurable' ? '#9e9e9e' :
+      (ch4ToColor(val, param.max) || '#9e9e9e');
+    const textCol = getTextColor(color);
+    const displayVal = val !== null && val !== '' ?
+      parseFloat(val).toFixed(2) + param.unit : '—';
+
+    const marker = document.createElement('div');
+    marker.style.cssText = `
+      position:absolute;
+      left:${c.x}%; top:${c.y}%;
+      transform:translate(-50%,-50%);
+      display:flex;flex-direction:column;align-items:center;
+      pointer-events:none;
+    `;
+    marker.innerHTML = `
+      <div style="font-size:9px;font-weight:700;color:white;
+        text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000;
+        white-space:nowrap;margin-bottom:1px;line-height:1.2;">${displayVal}</div>
+      <div style="
+        width:26px;height:26px;border-radius:50%;
+        background:${color};border:2px solid white;
+        box-shadow:0 2px 6px rgba(0,0,0,0.5);
+        display:flex;align-items:center;justify-content:center;
+        font-size:7px;font-weight:700;color:${textCol};
+        text-align:center;line-height:1.1;
+      ">${vent.name}</div>
+    `;
+    markersDiv.appendChild(marker);
+  });
 }
 
 function initAutoSave() {
