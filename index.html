@@ -540,6 +540,16 @@ body.dark .bottom-nav{background:var(--card);}
         </div>
       </div>
       <div class="backup-viewer-link"><a href="backup_viewer.html" target="_blank">📊 Otvori Backup Viewer — učitaj JSON i preuzmi Excel →</a></div>
+      <div style="margin-bottom:14px;">
+        <label style="display:flex;align-items:center;gap:10px;background:var(--card);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);cursor:pointer;border:1.5px dashed var(--border);">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22" style="color:var(--primary);flex-shrink:0;"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>
+          <div style="flex:1;">
+            <div style="font-weight:600;font-size:14px;color:var(--text);">Uvezi Excel mjerenje</div>
+            <div style="font-size:12px;color:var(--secondary-text);">Dodaj mjerenje iz .xlsx datoteke</div>
+          </div>
+          <input type="file" id="import-excel-input" accept=".xlsx" style="display:none;" onchange="importExcelMeasurement(this)">
+        </label>
+      </div>
       <div class="filter-bar">
         <div class="filter-group"><label for="filter-landfill-select">Odlagalište</label><select id="filter-landfill-select"><option value="">Sva odlagališta</option></select></div>
         <div class="filter-group"><label for="filter-measurer-select">Mjeritelj</label><select id="filter-measurer-select"><option value="">Svi mjeritelji</option></select></div>
@@ -1897,6 +1907,100 @@ function deleteMeasurement(index) {
   measurements.splice(index, 1);
   saveMeasurements(measurements);
   updateHistoryList();
+}
+
+// === UVOZ EXCEL MJERENJA ===
+function importExcelMeasurement(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = ''; // reset za ponovni upload istog fajla
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // Parsiraj strukturu (redovi 4,6,8,9,11+)
+      const landfillName = String(aoa[3]?.[1] || '').trim();
+      const date         = String(aoa[3]?.[6] || '').trim();
+      const measurer     = String(aoa[5]?.[1] || '').trim();
+      const device       = String(aoa[5]?.[6] || '').trim();
+      const airTemp      = String(aoa[7]?.[1] || '').trim();
+      const windDir      = String(aoa[7]?.[3] || '').trim();
+      const airPressure  = String(aoa[8]?.[1] || '').trim();
+      const windSpeed    = String(aoa[8]?.[3] || '').trim();
+      const startTime    = String(aoa[8]?.[7] || '').trim();
+
+      if (!landfillName || !date) {
+        alert('Nije moguće pročitati podatke iz Excel datoteke.\nProvjerite je li datoteka izvezena iz ove aplikacije.');
+        return;
+      }
+
+      // Nađi odlagalište
+      const landfill = LANDFILLS.find(l => l.name === landfillName) ||
+        { id: null, name: landfillName, image: '', lat: null, lon: null };
+
+      // Parsiraj odušnike (od retka 12 nadalje, index 11)
+      const vents = [];
+      for (let i = 11; i < aoa.length; i++) {
+        const row = aoa[i];
+        const name = String(row[0] || '').trim();
+        if (!name) continue;
+        const status = String(row[7] || '').trim() === 'Ne može se izmjeriti'
+          ? 'not_measurable' : 'measured';
+        vents.push({
+          name,
+          ch4:  String(row[1] || '').trim(),
+          co2:  String(row[2] || '').trim(),
+          o2:   String(row[3] || '').trim(),
+          h2:   String(row[4] || '').trim(),
+          h2s:  String(row[5] || '').trim(),
+          temp: String(row[6] || '').trim(),
+          status,
+          note: String(row[8] || '').trim()
+        });
+      }
+
+      if (vents.length === 0) {
+        alert('Nisu pronađeni odušnici u Excel datoteci.');
+        return;
+      }
+
+      const measurement = {
+        measurer, device, landfill, date,
+        airTemp, airPressure, windDirection: windDir, windSpeed,
+        startTime, endTime: '', vents
+      };
+
+      // Provjeri duplikat
+      const existing = loadMeasurements();
+      const dup = existing.find(m =>
+        m.date === date &&
+        m.landfill?.name === landfillName &&
+        m.measurer === measurer
+      );
+      if (dup) {
+        if (!confirm(`Mjerenje za "${landfillName}" na datum ${date} već postoji.\nŽeliš li ga zamijeniti?`)) return;
+        const idx = existing.indexOf(dup);
+        existing[idx] = measurement;
+        saveMeasurements(existing);
+      } else {
+        existing.push(measurement);
+        saveMeasurements(existing);
+      }
+
+      updateHistoryList();
+      alert(`✅ Mjerenje uvezeno!\n📍 ${landfillName}\n📅 ${date}\n👤 ${measurer}\n💨 ${vents.length} odušnika`);
+
+    } catch(err) {
+      console.error('Excel import error:', err);
+      alert('Greška pri čitanju Excel datoteke:\n' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 // === EXPORT EXCEL ===
