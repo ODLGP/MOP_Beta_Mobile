@@ -2219,9 +2219,12 @@ var _filtersPopulated = false;
 function openMeasurementsTab() {
   if (!_filtersPopulated){ populateFilterDropdowns(); _filtersPopulated = true; }
   initBackupBar();
-  var list = document.getElementById('history-list');
-  if (list) list.innerHTML = '<p style="text-align:center;color:var(--secondary-text);">Učitavam mjerenja...</p>';
-  loadMeasurementsFromFirebase().then(function(fb){ updateHistoryList(fb || undefined); });
+  // Odmah prikaži lokalna mjerenja — ne čekaj Firebase
+  updateHistoryList();
+  // Firebase osvježi u pozadini tiho
+  loadMeasurementsFromFirebase().then(function(fb){
+    if (fb) updateHistoryList(fb);
+  });
 }
 
 // === INTERACTIVE MAP / COORDINATES ===
