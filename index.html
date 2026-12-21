@@ -991,7 +991,19 @@ async function loadAllFromFirebase() {
       if (results[i].exists()) {
         const data = results[i].data();
         window._fbCache[k] = data;
-        localStorage.setItem(k, JSON.stringify(data.list !== undefined ? data.list : data));
+        // Za measurements — nikad ne pregazuj lokalno s manjim brojem
+        if (k === 'measurements') {
+          const fbList = data.list || [];
+          const local = JSON.parse(localStorage.getItem('measurements') || '[]');
+          if (fbList.length >= local.length) {
+            localStorage.setItem('measurements', JSON.stringify(fbList));
+          } else {
+            // Lokalno ima više — pushaj na Firebase
+            _saveMeasurementsToFirebase(local);
+          }
+        } else {
+          localStorage.setItem(k, JSON.stringify(data.list !== undefined ? data.list : data));
+        }
       }
     });
     if (window._fbCache.landfills && window._fbCache.landfillImages) {
@@ -1784,8 +1796,17 @@ async function loadMeasurementsFromFirebase() {
     const snap = await getDoc(doc(window.firebaseDB, 'mop_data', 'measurements'));
     if (snap.exists()) {
       const list = snap.data().list || [];
-      localStorage.setItem('measurements', JSON.stringify(list));
-      return list;
+      // Nikad ne pregazuj lokalna mjerenja s manjim brojem s Firebasea
+      const local = JSON.parse(localStorage.getItem('measurements') || '[]');
+      if (list.length >= local.length) {
+        localStorage.setItem('measurements', JSON.stringify(list));
+        if (window._fbCache) window._fbCache.measurements = { list };
+        return list;
+      } else {
+        // Lokalno ima više — sinkroniziraj Firebase s lokalnim
+        _saveMeasurementsToFirebase(local);
+        return local;
+      }
     }
   } catch(e) { console.warn('Firebase measurements load failed:', e); }
   return null;
